@@ -418,11 +418,15 @@ function windowClass(id) {
     }
 
     keepOnScreen() {
-      if (!this.element) return
-      const rect = this.element.getBoundingClientRect()
-      const top = Math.min(Math.max(rect.top, 8), Math.max(8, window.innerHeight - rect.height - 8))
-      const left = Math.min(Math.max(rect.left, 8), Math.max(8, window.innerWidth - rect.width - 8))
-      if (Math.abs(top - rect.top) >= 1 || Math.abs(left - rect.left) >= 1) this.setPosition({top, left})
+      // (The position that Foundry holds, and the size of the element without any transform: the bounding rectangle is not right
+      // before the window has been placed, or while it is animating)
+      const {top, left} = this.position
+      const width = this.element?.offsetWidth
+      const height = this.element?.offsetHeight
+      if (![top, left, width, height].every(Number.isFinite) || !width || !height) return
+      const newTop = Math.min(Math.max(top, 8), Math.max(8, window.innerHeight - height - 8))
+      const newLeft = Math.min(Math.max(left, 8), Math.max(8, window.innerWidth - width - 8))
+      if (Math.abs(newTop - top) >= 1 || Math.abs(newLeft - left) >= 1) this.setPosition({top: newTop, left: newLeft})
     }
   }
 }
