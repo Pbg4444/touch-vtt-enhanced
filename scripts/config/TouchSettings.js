@@ -46,6 +46,7 @@ export const PAN_THRESHOLD_SETTING = "panThreshold"
 export const UI_SCALE_SETTING = "uiScale"
 export const HIDE_SMALL_SCREEN_WARNING = "hideSmallScreenWarning"
 export const TEMPLATE_BUTTONS = "templateButtons"
+export const TEMPLATE_BUTTONS_AT_EDGE = "templateButtonsAtEdge"
 export const TEMPLATE_BUTTON_SIZE = "templateButtonSize"
 export const DRAWING_BUTTONS = "drawingButtons"
 export const DOUBLE_TAP_DISTANCE = "doubleTapDistance"
@@ -209,6 +210,11 @@ function settingDefinitions() {
       key: TEMPLATE_BUTTONS, type: "boolean", default: true, advanced: true,
       name: "Show the buttons for placed templates",
       hint: "The buttons to rotate, color and delete a selected template",
+    },
+    {
+      key: TEMPLATE_BUTTONS_AT_EDGE, type: "boolean", default: false, advanced: true,
+      name: "Template buttons at the edge of the area",
+      hint: "Off: the buttons are next to the source of the template (in Foundry 14, where it was tapped). On: they are at the edge of its area",
     },
     {
       key: TEMPLATE_BUTTON_SIZE, type: "number", default: 36, range: {min: 24, max: 96, step: 4}, advanced: true,

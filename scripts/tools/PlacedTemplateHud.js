@@ -5,7 +5,7 @@ import {
   rawTemplateColor, templateColorUpdate, rotatePlacedTemplate, regionOutline, regionOrigin, regionContainsPoint,
 } from "../foundryvtt/FoundryTemplates.js"
 import {debugLog} from "../logic/DebugOverlay.js"
-import {getSetting, TEMPLATE_BUTTONS, TEMPLATE_ROTATE_STEP} from "../config/TouchSettings.js"
+import {getSetting, TEMPLATE_BUTTONS, TEMPLATE_BUTTONS_AT_EDGE, TEMPLATE_ROTATE_STEP} from "../config/TouchSettings.js"
 import {isTap} from "../utils/TapDetection.js"
 import {wrapMethod} from "../utils/Injection.js"
 import {templateButtonScale} from "./UiScale.js"
@@ -199,6 +199,7 @@ export default class PlacedTemplateHud {
     Hooks.on(templateHook("preUpdate"), (document, changes) => {
       if (isMove(changes)) {
         this._pendingMove = {id: document.id, time: Date.now()}
+        if (this._pressed?.template?.document === document) this._pressed = null   // the tapped point has moved with it
         if (this._heldClear) {
           clearTimeout(this._heldTimer)
           this._heldTimer = setTimeout(() => this._flushClear(), MOVE_WAIT)
@@ -393,7 +394,7 @@ export default class PlacedTemplateHud {
     // (With a drawing tool a tap leaves a preview of the shape that wasn't drawn: that is not something that is dragged or drawn)
     const busy = layer.preview?.children?.some(child => !usesRegions() || child._previewType !== "creation")
     if (busy) return this._why("selecting: something is dragged or drawn")
-    const {candidates} = this._candidatesAt(point, {iconOnly})
+    const {candidates, world} = this._candidatesAt(point, {iconOnly})
     if (candidates.length === 0) return
     const controlled = layer.controlled
     let index = 0
@@ -409,6 +410,8 @@ export default class PlacedTemplateHud {
     }
     if (!iconOnly) this._lastTap = {x: point.x, y: point.y}
     const target = candidates[index].template
+    // Where the template was tapped: the buttons go there (a source button is its own place, and has no tapped point)
+    this._pressed = iconOnly || candidates[index].iconDistance != null ? null : {template: target, x: world.x, y: world.y}
     if (controlled.length === 1 && controlled[0] === target) return
     debugLog(`template buttons: ${candidates[index].iconDistance != null ? "source button" : "area"} of a ${templateKind(target)} (${index + 1} of ${candidates.length} here, edges at ${candidates.map(c => Math.round(c.edge)).join("/")}), selecting that one`)
     this._ownControl(target)
@@ -527,7 +530,7 @@ export default class PlacedTemplateHud {
     })
   }
 
-  // The buttons sit next to the template (see placeButtons). They never move when the palette opens: the palette is a popup attached
+  // The buttons sit next to the source of the template, or at the edge of its area (see placeButtons). They never move when the palette opens: the palette is a popup attached
   // to them, on whichever side has room, and it never changes their size.
   updatePosition() {
     syncScale()
@@ -559,10 +562,17 @@ export default class PlacedTemplateHud {
     const buttons = [...element.querySelectorAll(".buttons > .control-icon")].filter(button => !button.hidden).length || 2
     const width = element.offsetWidth || buttons * BUTTON_SIZE + (buttons - 1) * BUTTON_GAP
     const height = element.offsetHeight || BUTTONS_HEIGHT
+    // By default the buttons are next to the source of the template: its source button, or in v14 the point that was tapped. With the
+    // setting on they are at the edge of its area instead.
+    const atEdge = !!getSetting(TEMPLATE_BUTTONS_AT_EDGE)
+    const tapped = !atEdge && this._pressed?.template === template ? toScreen(this._pressed) : null
     let {center, edge, below} = placeButtons({
-      outline, origin, icon, width, height,
-      anchorX: pointed ? origin.x : (topLeft.x + bottomRight.x) / 2,
-      viewWidth: window.innerWidth, viewHeight: window.innerHeight, preferNearest: pointed,
+      outline: atEdge ? outline : null,
+      origin: tapped ?? origin,
+      icon: tapped ? {left: tapped.x - ICON_HALF, right: tapped.x + ICON_HALF, top: tapped.y - ICON_HALF, bottom: tapped.y + ICON_HALF} : icon,
+      width, height,
+      anchorX: atEdge ? (pointed ? origin.x : (topLeft.x + bottomRight.x) / 2) : (tapped ?? origin).x,
+      viewWidth: window.innerWidth, viewHeight: window.innerHeight, preferNearest: atEdge ? pointed : true,
     })
     if (this._lock?.template === template) {
       // While a cone or a ray is being turned, the buttons stay where they are (relative to the map), so the same spot can be tapped again

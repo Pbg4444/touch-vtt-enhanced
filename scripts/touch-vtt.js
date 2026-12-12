@@ -14,7 +14,7 @@ import {registerTouchSettings, getSetting, CORE_FUNCTIONALITY, DEBUG_MODE_SETTIN
 import {templateLayer} from "./foundryvtt/FoundryTemplates.js"
 import {MeasuredTemplateManager, installMeasurementTemplateEraser} from "./tools/MeasuredTemplateManagement.js"
 import {callbackForWallTools, installWallToolsControls, initWallTools} from "./tools/WallTools.js"
-import {callbackForSnapToGrid, installSnapToGrid} from "./tools/SnapToGridTool.js"
+import {callbackForSnapToGrid, installSnapToGrid, snapShiftActive} from "./tools/SnapToGridTool.js"
 import {installTokenEraser} from "./tools/TokenEraserTool.js"
 import {callbackForEasyTarget} from "./logic/EasyTarget"
 import {initDirectionalArrows} from "./logic/DirectionalArrows"
@@ -229,10 +229,12 @@ Hooks.once("init", () => {
 
     }, "MIXED")
 
-    // This wrap is used for wall chaining: when the chain button is active, pretend we are holding Ctrl
+    // This wrap is used for wall chaining (when the chain button is active, pretend we are holding Ctrl) and for dragging tokens without
+    // snapping (pretend we are holding Shift)
     wrapMethod("game.keyboard.isModifierActive", function(originalMethod, modifier) {
       let result = originalMethod.call(this, modifier)
       result ||= callbackForWallTools(modifier)
+      result ||= snapShiftActive(modifier)
       return result
     }, "MIXED")
 

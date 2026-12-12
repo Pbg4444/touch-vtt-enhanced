@@ -20,6 +20,7 @@ export default class DrawingHud {
   constructor() {
     this._element = null
     this._panel = null
+    this._window = null
     this._frame = null
     this._own = 0
     this._hold = new PreviewClearHold()
@@ -254,7 +255,7 @@ export default class DrawingHud {
     }
   }
 
-  // The buttons sit next to the selection (all of it, if there are several), and the panel is a popup on the side that has more room
+  // The buttons sit next to the selection (all of it, if there are several), (the settings are in a window of Foundry's, see openPanelWindow)
   updatePosition() {
     syncScale()
     const element = this._element
@@ -282,21 +283,6 @@ export default class DrawingHud {
     element.style.left = `${Math.round(center)}px`
     element.style.top = `${Math.round(edge)}px`
     element.classList.toggle("below", below)
-
-    const panel = this._panel?.element
-    if (panel) {
-      // The panel takes the side with more room, and is as tall as that room allows (it scrolls inside)
-      const margin = 12 * scale
-      const buttonsTop = below ? edge : edge - height
-      const roomAbove = buttonsTop - margin - SAFE
-      const roomBelow = window.innerHeight - (buttonsTop + height) - margin - SAFE
-      const panelBelow = roomBelow > roomAbove
-      element.classList.toggle("panel-below", panelBelow)
-      panel.style.maxHeight = `${Math.max(160, Math.floor(panelBelow ? roomBelow : roomAbove))}px`
-      const half = panel.offsetWidth / 2
-      const clamped = Math.min(Math.max(center, half + SAFE), window.innerWidth - half - SAFE)
-      panel.style.marginLeft = `${Math.round(clamped - center)}px`
-    }
   }
 
   _ensureElement() {
@@ -329,25 +315,44 @@ export default class DrawingHud {
     if (first) this._panel?.setState(stateFromData(first.document))
   }
 
-  _openPanel() {
+  // The settings open in a window of Foundry's, next to the button that was tapped
+  async _openPanel() {
     const first = this._selected()[0]
     if (!first || this._panel) return
-    this._panel = new DrawingPanel({
-      title: this._selected().length > 1 ? `${this._selected().length} drawings` : "Drawing",
+    const count = this._selected().length
+    const panel = new DrawingPanel({
       state: stateFromData(first.document),
       onChange: (keys, state) => this.apply(updateFor(keys, state)),
-      onClose: () => this._closePanel(),
+      framed: false,
     })
-    this._element.append(this._panel.element)
+    this._panel = panel
     this._element.querySelector(".settings").classList.add("active")
-    this.updatePosition()
+    this._window = await openPanelWindow({
+      id: "touch-vtt-drawing-settings",
+      title: count > 1 ? `${count} Drawings` : "Drawing",
+      panel,
+      anchor: this._element.querySelector(".settings"),
+      onClosed: () => {
+        // (the window was closed by its own button, or by us)
+        panel.destroy()
+        if (this._panel === panel) this._panel = null
+        this._window = null
+        this._element?.querySelector(".settings")?.classList.remove("active")
+      },
+    })
+    // The selection can be gone while the window was opening
+    if (this._panel !== panel) this._window?.close()
   }
 
   _closePanel() {
-    if (!this._panel) return
-    this._panel.destroy()
+    // The window is only closed, like its own close button does: its content stays until it has been closed (onClosed removes it),
+    // or Foundry's closing animation would play on an empty window
+    const window = this._window
+    this._window = null
+    this._panel?.flush()
     this._panel = null
     this._element?.querySelector(".settings")?.classList.remove("active")
+    window?.close()
   }
 
   // The same change for all the selected drawings, in one update
@@ -370,20 +375,14 @@ export default class DrawingHud {
   }
 }
 
-/**
- * The settings for new drawings, in the same panel: Foundry 13's "Drawing Configuration" and Foundry 14's palette have the same job.
- */
-let defaultsWindow = null
-let lastDefaultsCall = 0
-
-// The class of the window is made when it is needed: the base class is Foundry's
-function windowClass() {
+// The class of a window is made when it is needed: the base class is Foundry's
+function windowClass(id) {
   const {ApplicationV2} = foundry.applications.api
-  return class DrawingDefaultsWindow extends ApplicationV2 {
+  return class DrawingPanelWindow extends ApplicationV2 {
     static DEFAULT_OPTIONS = {
-      id: "touch-vtt-drawing-defaults",
+      id,
       classes: ["touch-vtt-drawing-window"],
-      window: {title: "Drawing Defaults", resizable: false, minimizable: false},
+      window: {title: "Drawing", resizable: false, minimizable: false},
       position: {width: 440, height: "auto"},
     }
 
@@ -407,23 +406,53 @@ function windowClass() {
       this._onClosed?.()
     }
 
-    // Once it has its height: kept on the screen
+    // Kept on the screen: once it has its height, and whenever a section is opened or closed (the window grows or shrinks)
     _onRender(context, options) {
       super._onRender?.(context, options)
-      const height = this.element.offsetHeight
-      const top = Math.min(Math.max(this.position.top ?? 0, 8), Math.max(8, window.innerHeight - height - 8))
-      if (top !== this.position.top) this.setPosition({top})
+      if (!this._toggleWired) {
+        this._toggleWired = true
+        // (the toggle event of a section doesn't bubble, but it can be caught on the way down)
+        this.element.addEventListener("toggle", () => requestAnimationFrame(() => this.keepOnScreen()), true)
+      }
+      this.keepOnScreen()
+    }
+
+    keepOnScreen() {
+      if (!this.element) return
+      const rect = this.element.getBoundingClientRect()
+      const top = Math.min(Math.max(rect.top, 8), Math.max(8, window.innerHeight - rect.height - 8))
+      const left = Math.min(Math.max(rect.left, 8), Math.max(8, window.innerWidth - rect.width - 8))
+      if (Math.abs(top - rect.top) >= 1 || Math.abs(left - rect.left) >= 1) this.setPosition({top, left})
     }
   }
 }
 
-// Opens next to the button that was pressed: on its right (the controls are on the left of the screen), or on its left if there is no room
+// Opens next to the button that was pressed: on its right (the controls are on the left of the screen), or on its left if there is no room.
+// (A button of the buttons next to a drawing can be anywhere: the window never covers it, and is kept on the screen.)
 function positionNextTo(button, width) {
   const rect = button?.getBoundingClientRect()
   if (!rect || rect.width === 0) return {left: Math.max(8, (window.innerWidth - width) / 2), top: 80}
   const left = rect.right + 8 + width <= window.innerWidth - 8 ? rect.right + 8 : Math.max(8, rect.left - 8 - width)
   return {left, top: Math.max(8, rect.top)}
 }
+
+/**
+ * Shows a DrawingPanel in a window of Foundry's, next to an element. onClosed() is called when the window has been closed.
+ * Returns the window.
+ */
+export async function openPanelWindow({id, title, panel, anchor, onClosed}) {
+  const width = Math.min(440, window.innerWidth - 16)
+  const PanelWindow = windowClass(id)
+  const panelWindow = new PanelWindow({window: {title}, position: {...positionNextTo(anchor, width), width}}, panel, onClosed)
+  await panelWindow.render({force: true})
+  return panelWindow
+}
+
+/**
+ * The settings for new drawings, in the same panel: Foundry 13's "Drawing Configuration" and Foundry 14's palette have the same job.
+ */
+let defaultsWindow = null
+let lastDefaultsCall = 0
 
 export async function openDrawingDefaults() {
   // (A scene control button can call both onClick and onChange, depending on the version: that is one tap)
@@ -434,17 +463,18 @@ export async function openDrawingDefaults() {
     return
   }
   const panel = new DrawingPanel({
-    title: "Drawing Defaults",
     state: stateFromData(readDrawingDefaults()),
     onChange: (keys, state) => writeDrawingDefaults(updateFor(keys, state)),
     framed: false,
   })
-  const width = Math.min(440, window.innerWidth - 16)
-  const button = document.querySelector('#scene-controls [data-tool="touchDrawingDefaults"]')
-  const DefaultsWindow = windowClass()
-  defaultsWindow = new DefaultsWindow({position: {...positionNextTo(button, width), width}}, panel, () => {
-    panel.destroy()
-    defaultsWindow = null
+  defaultsWindow = await openPanelWindow({
+    id: "touch-vtt-drawing-defaults",
+    title: "Drawing Defaults",
+    panel,
+    anchor: document.querySelector('#scene-controls [data-tool="touchDrawingDefaults"]'),
+    onClosed: () => {
+      panel.destroy()
+      defaultsWindow = null
+    },
   })
-  await defaultsWindow.render({force: true})
 }

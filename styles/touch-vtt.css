@@ -236,18 +236,7 @@ body.touchvtt-ui-scaled #touch-waypoint-hud .control-icon i {
     box-shadow: 0 0 0 2px var(--color-border-highlight, #ff6400);
 }
 
-/* The settings of drawings (for the selected ones, a popup attached to their buttons; for the defaults, a floating panel) */
-#touch-drawing-hud .touch-drawing-panel {
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + 12px * var(--touchvtt-template-scale, 1));
-    transform: translateX(-50%);
-}
-#touch-drawing-hud.panel-below .touch-drawing-panel {
-    bottom: auto;
-    top: calc(100% + 12px * var(--touchvtt-template-scale, 1));
-}
-#touch-drawing-hud.below .touch-drawing-panel { transform: translateX(-50%); }
+/* The settings of drawings: the content of a window of Foundry's, for the selected drawings and for the defaults of new ones */
 .touch-drawing-panel {
     box-sizing: border-box;
     z-index: 99;
