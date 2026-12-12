@@ -1,15 +1,10 @@
 <div
     id="{{id}}" style="top: {{top}}px; left: {{left}}px; transform: translate({{offsetX}}, calc(-100% - 20px))"
-    class="placeable-hud touch-measurement-hud-{{position}}"
+    class="placeable-hud touch-waypoint-hud-{{position}}"
 >
-    {{#if showRuler}}
+    {{#if showWaypoint}}
         <div class="control-icon waypoint">
             <i class="fas fa-flag"></i>
-        </div>
-    {{/if}}
-    {{#if showCancel}}
-        <div class="control-icon cancel">
-            <i class="fas fa-xmark"></i>
         </div>
     {{/if}}
 </div>

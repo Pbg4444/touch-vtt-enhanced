@@ -220,7 +220,7 @@ class CanvasTouchPointerEventsManager extends TouchPointerEventsManager {
 
   // Elements of our own touch HUDs. Their buttons listen for pointerup/pointerdown themselves, so they must never be shielded.
   isTouchHud(target) {
-    return !!target?.closest?.("#touch-measurement-hud, #touch-measured-template-hud, #touch-placed-template-hud")
+    return !!target?.closest?.("#touch-waypoint-hud, #touch-measured-template-hud, #touch-placed-template-hud")
   }
 
   // A finger that lands on something that is not the canvas (sidebar, hotbar, controls...) while a finger is on the canvas.

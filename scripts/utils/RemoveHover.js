@@ -1,8 +1,8 @@
 // Removes the hover effects of the CSS (the "Remove hover effects" setting). On a touch screen the browser leaves an element hovered
 // after it was tapped, so buttons would stay lit.
 //
-// Foundry's styles don't keep their rules at the top of the sheet: they are in @layer blocks (and @media, @supports...), and a rule can
-// hold other rules (CSS nesting: `button { &:hover {...} }`). All of those are searched. A rule for several selectors keeps the ones that
+// Foundry's styles don't keep their rules at the top of the sheet: they are in @layer blocks (and @media, @supports...), a rule can
+// hold other rules (CSS nesting: `button { &:hover {...} }`), and a sheet imports other sheets (@import). All of those are searched. A rule for several selectors keeps the ones that
 // aren't about hovering. Sheets that come later (an application that is opened for the first time, a module) are cleaned when they arrive.
 
 const cleaned = new WeakSet()
@@ -38,7 +38,10 @@ function strip(container) {
   for (let i = rules.length - 1; i >= 0; i--) {
     const rule = rules[i]
     try {
-      if (typeof rule.selectorText === "string") {
+      if (rule.styleSheet) {
+        // @import: the rules are in a sheet of their own (Foundry's own styles are made of such imports)
+        cleanSheet(rule.styleSheet)
+      } else if (typeof rule.selectorText === "string") {
         const selectors = splitSelectors(rule.selectorText)
         const kept = selectors.filter(selector => !selector.includes(":hover"))
         if (kept.length === 0) {

@@ -35,7 +35,7 @@ html {
 .directional-arrow.directional-arrow-315 { top: 0; left: 0; transform: translate(-100%, -100%); }
 .directional-arrow.directional-arrow-315 > i { transform: rotate(315deg); }
 
-#touch-measurement-hud, #touch-measured-template-hud {
+#touch-waypoint-hud, #touch-measured-template-hud {
     z-index: 99;
     display: flex;
     position: fixed;
@@ -49,11 +49,7 @@ html {
     pointer-events: auto;
 }
 
-#touch-measurement-hud .move {
-    transform: rotate(-90deg);
-}
-
-#touch-measurement-hud .control-icon {
+#touch-waypoint-hud .control-icon {
     flex: 0 0 calc(50px * var(--touchvtt-ui-scale, 1));
     height: calc(50px * var(--touchvtt-ui-scale, 1));
     display: flex;
@@ -69,11 +65,11 @@ body.touchvtt-ui-scaled #ui-right {
     zoom: var(--touchvtt-ui-scale, 1);
 }
 
-body.touchvtt-ui-scaled #touch-measurement-hud .control-icon i {
+body.touchvtt-ui-scaled #touch-waypoint-hud .control-icon i {
     font-size: calc(var(--font-size-20, 20px) * var(--touchvtt-ui-scale, 1));
 }
 
-#touch-measurement-hud.touch-measurement-hud-left {
+#touch-waypoint-hud.touch-waypoint-hud-left {
 
 }
 

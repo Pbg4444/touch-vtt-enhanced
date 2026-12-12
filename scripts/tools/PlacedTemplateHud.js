@@ -5,7 +5,8 @@ import {
   rawTemplateColor, templateColorUpdate, rotatePlacedTemplate, regionOutline, regionOrigin, regionContainsPoint,
 } from "../foundryvtt/FoundryTemplates.js"
 import {debugLog} from "../logic/DebugOverlay.js"
-import {getSetting, TEMPLATE_BUTTONS, TEMPLATE_TAP_DISTANCE, TEMPLATE_TAP_TIME, TEMPLATE_ROTATE_STEP} from "../config/TouchSettings.js"
+import {getSetting, TEMPLATE_BUTTONS, TEMPLATE_ROTATE_STEP} from "../config/TouchSettings.js"
+import {isTap} from "../utils/TapDetection.js"
 import {wrapMethod} from "../utils/Injection.js"
 import {templateButtonScale} from "./UiScale.js"
 
@@ -265,7 +266,7 @@ export default class PlacedTemplateHud {
       const start = down
       down = null
       if (!start || evt.button !== 0 || evt.pointerId !== start.id) return
-      if (Math.hypot(evt.clientX - start.x, evt.clientY - start.y) > getSetting(TEMPLATE_TAP_DISTANCE) || Date.now() - start.time > getSetting(TEMPLATE_TAP_TIME)) return
+      if (!isTap(start, evt)) return
       const point = this._toCanvasPoint(evt.clientX, evt.clientY)
       setTimeout(() => this.selectAt(point), 0)
     }, true)

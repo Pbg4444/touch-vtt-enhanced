@@ -20,7 +20,7 @@ Compatible with Foundry 13. Support for Foundry 14 is in progress (see Templates
 - Tap an unowned token to target it, one or several at a time.
 - Rotate a token with the arrow buttons that are added to its HUD (long-press the token to open it).
 - Toggle snap to grid for token movement, and delete the selected token.
-- A touch UI for the ruler: set waypoints and move your token along the measured path.
+- A waypoint button next to the ruler or a dragged token, on the left, on the right or off (in the settings).
 
 ### Walls and drawings
 - Wall tools that work with touch: toggle chaining, undo the last wall and delete the selected wall.

@@ -2,9 +2,9 @@ import {MODULE_NAME} from "../config/ModuleConstants"
 import {wrapMethod} from "../utils/Injection"
 import FoundryCanvas from "../foundryvtt/FoundryCanvas"
 import Vectors from "../logic/Vectors.js"
-import {getSetting, MEASUREMENT_HUD_LEFT, MEASUREMENT_HUD_OFF, MEASUREMENT_HUD_SETTING} from "../config/TouchSettings.js"
+import {getSetting, WAYPOINT_BUTTON_LEFT, WAYPOINT_BUTTON_OFF, WAYPOINT_BUTTON_SETTING} from "../config/TouchSettings.js"
 
-class TouchMeasurementHud extends Application {
+class TouchWaypointHud extends Application {
   constructor({ touchPointerEventsManager }) {
     super()
 
@@ -15,8 +15,8 @@ class TouchMeasurementHud extends Application {
 
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
-      id: "touch-measurement-hud",
-      template: `/modules/${MODULE_NAME}/templates/measurement-hud.hbs`,
+      id: "touch-waypoint-hud",
+      template: `/modules/${MODULE_NAME}/templates/waypoint-hud.hbs`,
       popOut: false,
       width: 200,
       height: 100,
@@ -37,8 +37,7 @@ class TouchMeasurementHud extends Application {
     data.top = this._screenPosition.top
     data.left = this._screenPosition.left
     data.offsetX = this.calcOffsetX()
-    data.showRuler = !Vectors.isEqual(this._worldPosition ?? {}, this.lastWaypoint)
-    data.showCancel = !!canvas.tokens._draggedToken
+    data.showWaypoint = !Vectors.isEqual(this._worldPosition ?? {}, this.lastWaypoint)
     return data
   }
 
@@ -50,7 +49,7 @@ class TouchMeasurementHud extends Application {
         if (canvas.tokens._draggedToken) {
           // This is the drag ruler
           Object.values(canvas.tokens._draggedToken.mouseInteractionManager.interactionData.contexts).forEach(context => {
-            context.token._addDragWaypoint(context.clonedToken.transform.position, {snap: canvas.scene.grid !== CONST.GRID_TYPES.GRIDLESS})
+            context.token._addDragWaypoint(context.clonedToken.transform.position, {snap: canvas.grid.type !== CONST.GRID_TYPES.GRIDLESS})
           })
         } else {
           // Regular old ruler
@@ -64,8 +63,6 @@ class TouchMeasurementHud extends Application {
         evt.stopPropagation()
         evt.stopImmediatePropagation()
         return false
-      } else if (evt.target.closest(".cancel")) {
-        canvas.tokens._draggedToken.mouseInteractionManager.cancel()
       }
     }, true)
   }
@@ -105,7 +102,7 @@ class TouchMeasurementHud extends Application {
 
   calcOffsetX() {
     const offset = FoundryCanvas.worldToScreenLength(FoundryCanvas.gridSize) * 0.75
-    if (getSettingValue() === MEASUREMENT_HUD_LEFT) {
+    if (getSettingValue() === WAYPOINT_BUTTON_LEFT) {
       return `calc(-100% - ${offset}px)`
     } else {
       return `${offset}px`
@@ -113,34 +110,34 @@ class TouchMeasurementHud extends Application {
   }
 }
 
-export function initDragRulerMeasurementHud() {
+export function initDragRulerWaypointHud() {
     wrapMethod("foundry.canvas.placeables.Token.prototype._onDragLeftMove", function (wrapped, ...args) {
       if (isEnabled() && document.body.classList.contains("touchvtt-using-touch")) {
         const event = args[0]
         const {destination} = event.interactionData
-        canvas.hud.touchMeasurement.show(this.document.getSnappedPosition(destination))
+        canvas.hud.touchWaypoint.show(this.document.getSnappedPosition(destination))
       }
       else {
-        canvas.hud.touchMeasurement.clear()
+        canvas.hud.touchWaypoint.clear()
       }
       return wrapped.call(this, ...args)
     }, "MIXED")
     wrapMethod("foundry.canvas.placeables.Token.prototype._onDragLeftCancel", function (wrapped, ...args) {
-      canvas.hud.touchMeasurement.clear()
+      canvas.hud.touchWaypoint.clear()
       return wrapped.call(this, ...args)
     }, "MIXED")
 }
 
-export function initMeasurementHud({ touchPointerEventsManager }) {
-  if (canvas.hud.touchMeasurement == null) {
-    canvas.hud.touchMeasurement = new TouchMeasurementHud({ touchPointerEventsManager })
+export function initWaypointHud({ touchPointerEventsManager }) {
+  if (canvas.hud.touchWaypoint == null) {
+    canvas.hud.touchWaypoint = new TouchWaypointHud({ touchPointerEventsManager })
     const rulerPath = "foundry.canvas.interaction.Ruler"
 
     wrapMethod(`${rulerPath}.prototype._onPathChange`, function (wrapped, ...args) {
       if (this.path.length > 0 && isOwnRuler(this) && isEnabled() && document.body.classList.contains("touchvtt-using-touch")) {
-        canvas.hud.touchMeasurement.show(this.destination)
+        canvas.hud.touchWaypoint.show(this.destination)
       } else {
-        canvas.hud.touchMeasurement.clear()
+        canvas.hud.touchWaypoint.clear()
       }
       return wrapped.call(this, ...args)
     })
@@ -148,7 +145,7 @@ export function initMeasurementHud({ touchPointerEventsManager }) {
     wrapMethod(`${rulerPath}.prototype.clear`, function (wrapped, ...args) {
       const superResult = wrapped.call(this, ...args)
       if (isOwnRuler(this)) {
-        canvas.hud.touchMeasurement.clear()
+        canvas.hud.touchWaypoint.clear()
       }
       return superResult
     })
@@ -160,9 +157,9 @@ function isOwnRuler(ruler) {
 }
 
 function getSettingValue() {
-  return getSetting(MEASUREMENT_HUD_SETTING)
+  return getSetting(WAYPOINT_BUTTON_SETTING)
 }
 
 function isEnabled() {
-  return getSettingValue() !== MEASUREMENT_HUD_OFF
+  return getSettingValue() !== WAYPOINT_BUTTON_OFF
 }

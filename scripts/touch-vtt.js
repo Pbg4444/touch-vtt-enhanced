@@ -21,7 +21,7 @@ import {initDirectionalArrows} from "./logic/DirectionalArrows"
 import {installHoverRemoval} from "./utils/RemoveHover.js"
 import {installDrawingToolsControls, removeFoundryDrawingSettingsButtons} from "./tools/DrawingTools"
 import DrawingHud from "./tools/DrawingHud.js"
-import {initMeasurementHud, initDragRulerMeasurementHud} from "./tools/MeasurementHud"
+import {initWaypointHud, initDragRulerWaypointHud} from "./tools/WaypointHud"
 import {installUtilityControls} from "./tools/UtilityControls"
 
 if (!window.TouchEvent) {
@@ -105,11 +105,20 @@ Hooks.on("renderSceneControls", (controls) => {
   }
 })
 
+let drawingHud = null
+
 Hooks.once("init", () => {
   registerTouchSettings()
 
   if (getSetting(CORE_FUNCTIONALITY) || false) {
     installSmallScreenWarningFilter()
+
+    try {
+      drawingHud = new DrawingHud()
+      drawingHud.installWrappers()
+    } catch (e) {
+      console.warn(`${MODULE_DISPLAY_NAME}: the buttons for selected drawings are unavailable`, e)
+    }
 
     if (!getSetting(DISABLE_DRAGDROP)) {
       ["renderDocumentDirectory", "renderDirectoryApplication", "changeSidebarTab"].forEach(hook => {
@@ -122,7 +131,7 @@ Hooks.once("init", () => {
     initDirectionalArrows()
     measuredTemplateManager.initMeasuredTemplateManagement()
     initWallTools()
-    initDragRulerMeasurementHud()
+    initDragRulerWaypointHud()
 
     // This wrap gives us control over every MouseInteractionManager
     const mouseInteractionManagerPath = "foundry.canvas.interaction.MouseInteractionManager"
@@ -253,7 +262,7 @@ Hooks.on("ready", function () {
         // This sets up the main listener on the canvas
         // It keeps track of touches and handles pan/zoom gestures
         canvasTouchPointerEventsManager = CanvasTouchPointerEventsManager.init(canvasElem)
-        initMeasurementHud({ touchPointerEventsManager: canvasTouchPointerEventsManager })
+        initWaypointHud({ touchPointerEventsManager: canvasTouchPointerEventsManager })
 
         // The measured template hud mentioned in the canvasReady hook
         measuredTemplateManager.initMeasuredTemplateHud(canvasTouchPointerEventsManager)
@@ -265,7 +274,7 @@ Hooks.on("ready", function () {
         }
 
         try {
-          new DrawingHud().init()
+          drawingHud?.init()
         } catch (e) {
           console.warn(`${MODULE_DISPLAY_NAME}: the buttons for selected drawings are unavailable`, e)
         }

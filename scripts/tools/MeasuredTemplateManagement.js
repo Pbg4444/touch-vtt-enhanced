@@ -2,7 +2,7 @@ import {MODULE_NAME} from "../config/ModuleConstants"
 import FoundryCanvas from "../foundryvtt/FoundryCanvas"
 import {injectMethodCondition, wrapMethod} from "../utils/Injection.js"
 import {dispatchModifiedEvent} from "../logic/FakeTouchEvent.js"
-import {getSetting, MEASUREMENT_HUD_LEFT, MEASUREMENT_HUD_SETTING, TEMPLATE_ROTATE_STEP} from "../config/TouchSettings.js"
+import {getSetting, WAYPOINT_BUTTON_LEFT, WAYPOINT_BUTTON_SETTING, TEMPLATE_ROTATE_STEP} from "../config/TouchSettings.js"
 import {addSceneControlButton} from "../foundryvtt/FoundryUtils"
 import {
   usesRegions, templateLayer, templateLayerPath, templatePlaceablePath, templateControlsGroup,
@@ -127,7 +127,7 @@ class TouchMeasuredTemplateHud extends Application {
 
   calcOffsetX() {
     const offset = FoundryCanvas.worldToScreenLength(FoundryCanvas.gridSize) * 0.75
-    if (getSetting(MEASUREMENT_HUD_SETTING) === MEASUREMENT_HUD_LEFT) {
+    if (getSetting(WAYPOINT_BUTTON_SETTING) === WAYPOINT_BUTTON_LEFT) {
       return `calc(-100% - ${offset}px)`
     } else {
       return `${offset}px`

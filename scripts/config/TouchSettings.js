@@ -28,10 +28,11 @@ export const EASY_TARGET_OFF = "off"
 export const EASY_TARGET_SINGLE = "single"
 export const EASY_TARGET_MULTIPLE = "multiple"
 
-export const MEASUREMENT_HUD_SETTING = "measurementHud"
-export const MEASUREMENT_HUD_OFF = "off"
-export const MEASUREMENT_HUD_RIGHT = "right"
-export const MEASUREMENT_HUD_LEFT = "left"
+// (The key is the one of the old "Measurement HUD" setting, so that what was chosen stays chosen)
+export const WAYPOINT_BUTTON_SETTING = "measurementHud"
+export const WAYPOINT_BUTTON_OFF = "off"
+export const WAYPOINT_BUTTON_RIGHT = "right"
+export const WAYPOINT_BUTTON_LEFT = "left"
 
 export const CANVAS_RIGHT_CLICK = "canvasRightClick"
 export const CANVAS_RIGHT_CLICK_TIMEOUT = "canvasRightClickTimeout"
@@ -51,7 +52,6 @@ export const DOUBLE_TAP_DISTANCE = "doubleTapDistance"
 export const DRAG_PROTECT_DISTANCE = "dragProtectDistance"
 export const TEMPLATE_ROTATE_STEP = "templateRotateStep"
 export const TEMPLATE_TAP_DISTANCE = "templateTapDistance"
-export const TEMPLATE_TAP_TIME = "templateTapTime"
 export const DEBUG_MODE_SETTING = "debugMode"
 export const DEBUG_OVERLAY_SETTING = "debugOverlay"
 
@@ -127,13 +127,13 @@ function settingDefinitions() {
       },
     },
     {
-      key: MEASUREMENT_HUD_SETTING, type: "choice", default: MEASUREMENT_HUD_RIGHT,
-      name: "Measurement HUD",
-      hint: "Shows a UI while measuring distance with the ruler, allowing you to set waypoints or move your token",
+      key: WAYPOINT_BUTTON_SETTING, type: "choice", default: WAYPOINT_BUTTON_RIGHT,
+      name: "Waypoint button",
+      hint: "Shows a button next to the ruler or a dragged token that sets a waypoint where it is now. (Also the side where the buttons of a template that is being placed are shown.)",
       choices: {
-        [MEASUREMENT_HUD_OFF]: "Disabled",
-        [MEASUREMENT_HUD_RIGHT]: "Show right",
-        [MEASUREMENT_HUD_LEFT]: "Show left",
+        [WAYPOINT_BUTTON_OFF]: "Disabled",
+        [WAYPOINT_BUTTON_RIGHT]: "Show right",
+        [WAYPOINT_BUTTON_LEFT]: "Show left",
       },
     },
   ]
@@ -234,12 +234,7 @@ function settingDefinitions() {
     {
       key: TEMPLATE_TAP_DISTANCE, type: "number", default: 12, range: {min: 2, max: 50, step: 1}, advanced: true,
       name: "Template button tap distance (px)",
-      hint: "Maximum finger movement in a tap on a template's source button (v13)",
-    },
-    {
-      key: TEMPLATE_TAP_TIME, type: "number", default: 500, range: {min: 100, max: 2000, step: 50}, advanced: true,
-      name: "Template button tap time (ms)",
-      hint: "Maximum duration of such a tap",
+      hint: "Maximum finger movement in a tap on a template's source button (Foundry 13 only)",
     },
     {
       key: DEBUG_MODE_SETTING, type: "boolean", default: false, advanced: true, clientOnly: true, requiresReload: true,
@@ -252,7 +247,8 @@ function settingDefinitions() {
       hint: "Also shows the log on the screen (needs debug mode)",
     },
   )
-  return definitions
+  // The tap distance is for the source buttons of Foundry 13's templates: in 14 a template is tapped anywhere on its area
+  return definitions.filter(definition => definition.key !== TEMPLATE_TAP_DISTANCE || game.release.generation < 14)
 }
 
 // Older versions kept the forced value of each setting in a world setting of its own

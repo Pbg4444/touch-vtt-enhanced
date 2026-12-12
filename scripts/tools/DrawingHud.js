@@ -1,10 +1,12 @@
 import FoundryCanvas from "../foundryvtt/FoundryCanvas"
 import {debugLog} from "../logic/DebugOverlay.js"
-import {getSetting, DRAWING_BUTTONS, TEMPLATE_TAP_DISTANCE, TEMPLATE_TAP_TIME} from "../config/TouchSettings.js"
+import {getSetting, DRAWING_BUTTONS} from "../config/TouchSettings.js"
+import {isTap} from "../utils/TapDetection.js"
 import {wrapMethod} from "../utils/Injection.js"
 import {placeButtons, syncScale, cycleDistance} from "./PlacedTemplateHud.js"
 import {templateButtonScale} from "./UiScale.js"
 import DrawingPanel from "./DrawingPanel.js"
+import PreviewClearHold from "../utils/PreviewClearHold.js"
 import {stateFromData, updateFor, readDrawingDefaults, writeDrawingDefaults, distanceToDrawingOutline} from "../foundryvtt/FoundryDrawings.js"
 
 const HUD_ID = "touch-drawing-hud"
@@ -20,6 +22,7 @@ export default class DrawingHud {
     this._panel = null
     this._frame = null
     this._own = 0
+    this._hold = new PreviewClearHold()
   }
 
   init() {
@@ -30,11 +33,35 @@ export default class DrawingHud {
       // What changed from elsewhere (another player, an undo) shows in the open panel. Our own changes are already there.
       if (this._own === 0 && this._panel && this._selected().some(drawing => drawing.document === document)) this._syncPanel()
     })
-    Hooks.on("canvasTearDown", () => this.hide())
+    Hooks.on("canvasTearDown", () => {
+      this._hold.cancel()
+      this.hide()
+    })
+    // Whatever way a drawing got hovered, with the buttons on it doesn't look it (the wrapper of _onHoverIn is for the usual way)
+    Hooks.on("refreshDrawing", drawing => {
+      if (drawing.hover && !drawing.controlled && this.interceptsSelection()) drawing.hover = false
+    })
+    // A dragged drawing is gone from the screen (or back at its old place) until the update has come back: the preview stays till then
+    Hooks.on("preUpdateDrawing", (document, changes) => {
+      if ("x" in changes || "y" in changes) this._hold.moveSent()
+    })
+    Hooks.on("updateDrawing", (document, changes) => {
+      if ("x" in changes || "y" in changes) this._hold.updateArrived()
+    })
 
+    Hooks.on("canvasReady", () => this._attachTapListeners())
+    if (canvas.ready) this._attachTapListeners()
+  }
+
+  /**
+   * The wrappers, made at "init": Foundry hands a placeable's methods to its mouse interaction manager when the placeable is drawn,
+   * and the drawings of the first scene are drawn before "ready" (a wrapper made then would only be there for drawings drawn later,
+   * and the first hover of a session would get through).
+   */
+  installWrappers() {
+    const hud = this
     // While the buttons are on, drawings are selected by us only (see selectAt): one at a time, only by a tap, and never because they were
     // just drawn. Whatever Foundry tries to select (the drawing on top of a press, a selection box, select all, the new drawing...) is refused.
-    const hud = this
     wrapMethod("foundry.canvas.placeables.Drawing.prototype.control", function(callOriginal, ...args) {
       if (hud._ownSelection || !hud.interceptsSelection()) return callOriginal(...args)
       debugLog("drawing select: Foundry's selection of a drawing refused, the buttons choose")
@@ -47,8 +74,14 @@ export default class DrawingHud {
       if (hud.interceptsSelection() && !this.controlled) this.hover = false
       return result
     }, "MIXED")
-    Hooks.on("canvasReady", () => this._attachTapListeners())
-    if (canvas.ready) this._attachTapListeners()
+
+    // Held back clear of the drag preview, see PreviewClearHold
+    wrapMethod("foundry.canvas.layers.DrawingsLayer.prototype.clearPreviewContainer", function(callOriginal, ...args) {
+      hud._hold.release()   // a clear that comes while one is held back: the held one goes first
+      const dragged = this.preview?.children?.some(child => child._original)
+      if (!document.body.classList.contains("touchvtt-using-touch") || !dragged) return callOriginal(...args)
+      hud._hold.hold(this)
+    }, "MIXED")
   }
 
   // Are drawings selected by us? Whenever the buttons are on. (The text tool is left alone: Foundry selects the text it has just made to be typed in.)
@@ -71,7 +104,7 @@ export default class DrawingHud {
       const start = down
       down = null
       if (!start || evt.button !== 0 || evt.pointerId !== start.id) return
-      if (Math.hypot(evt.clientX - start.x, evt.clientY - start.y) > getSetting(TEMPLATE_TAP_DISTANCE) || Date.now() - start.time > getSetting(TEMPLATE_TAP_TIME)) return
+      if (!isTap(start, evt)) return
       const point = this._toCanvasPoint(evt.clientX, evt.clientY)
       setTimeout(() => this.selectAt(point), 0)
     }, true)
